@@ -13,6 +13,51 @@ struct EconomicsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Perfil rápido de vehículo (1 toque)") {
+                    HStack(spacing: 10) {
+                        Button {
+                            vm.economics.costPerKm = 250
+                            vm.economics.minNetPerKm = 900
+                            vm.economics.minNetPerHour = 18000
+                            vm.economics.minGrossFare = 4500
+                            vm.economics.maxPickupKm = 2.5
+                            vm.saveEconomics()
+                        } label: {
+                            Label("Moto", systemImage: "bicycle")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(
+                                    vm.economics.costPerKm <= 400 ? Color(red: 0.13, green: 0.80, blue: 0.48) : Color.white.opacity(0.08),
+                                    in: RoundedRectangle(cornerRadius: 12)
+                                )
+                                .foregroundStyle(vm.economics.costPerKm <= 400 ? .black : .white)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            vm.economics.costPerKm = 750
+                            vm.economics.minNetPerKm = 1800
+                            vm.economics.minNetPerHour = 28000
+                            vm.economics.minGrossFare = 7500
+                            vm.economics.maxPickupKm = 3.5
+                            vm.saveEconomics()
+                        } label: {
+                            Label("Carro", systemImage: "car.fill")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(
+                                    vm.economics.costPerKm > 400 ? Color(red: 0.13, green: 0.80, blue: 0.48) : Color.white.opacity(0.08),
+                                    in: RoundedRectangle(cornerRadius: 12)
+                                )
+                                .foregroundStyle(vm.economics.costPerKm > 400 ? .black : .white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.vertical, 4)
+                }
+
                 Section("Tu meta de ganancia NETA (sin perder plata)") {
                     stepperRow(
                         title: "Mínimo neto por km",

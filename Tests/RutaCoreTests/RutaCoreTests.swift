@@ -203,4 +203,59 @@ final class RutaCoreTests: XCTestCase {
         XCTAssertEqual(parsed?.pickupKm ?? 0, 1.2, accuracy: 0.05)
         XCTAssertEqual(parsed?.tripKm ?? 0, 4.1, accuracy: 0.05)
     }
+
+    func testParsesExactRealUberMotoCartagenaCard() {
+        let exactRealCard = [
+            "Moto",
+            "$ 8.585",
+            "$885/km est.",
+            "4,95 (244)",
+            "Verificado",
+            "+$ 400 incluido",
+            "4 min (1.2 km)",
+            "Variante Mamonal Gambote, Zona",
+            "Industrial",
+            "22 min (8.5 km)",
+            "Dg. 62, Tacarigua",
+            "Me interesa"
+        ]
+
+        guard let offer = OfferParser.parse(lines: exactRealCard) else {
+            return XCTFail("Debe reconocer la tarjeta real de Uber Moto Cartagena")
+        }
+
+        XCTAssertEqual(offer.platform, .uber)
+        XCTAssertEqual(offer.grossFare, 8585)
+        XCTAssertEqual(offer.pickupKm, 1.2, accuracy: 0.01)
+        XCTAssertEqual(offer.tripKm, 8.5, accuracy: 0.01)
+        XCTAssertEqual(offer.pickupMinutes, 4, accuracy: 0.1)
+        XCTAssertEqual(offer.tripMinutes, 22, accuracy: 0.1)
+
+        let catalog = BarrioCatalog.shared
+        let pickup = catalog.matchBarrio(in: offer.pickupAddress)
+        let dropoff = catalog.matchBarrio(in: offer.dropoffAddress)
+        XCTAssertEqual(pickup?.id, "mamonal")
+        XCTAssertEqual(dropoff?.id, "tacarigua")
+
+        let motoEconomics = DriverEconomics(
+            costPerKm: 250,
+            indriveCommissionPercent: 10,
+            minNetPerKm: 900,
+            minNetPerHour: 18000,
+            minGrossFare: 4500,
+            maxPickupKm: 2.5
+        )
+        let verdict = ProfitCalculator.evaluate(
+            offer: offer,
+            economics: motoEconomics,
+            zones: [],
+            filterSettings: SectorFilterSettings(),
+            targetConfig: TargetDestinationConfig(targetBarrioId: "tacarigua", targetRadiusKm: 2.0),
+            catalog: catalog
+        )
+        // Aunque va a Tacarigua, paga solo $885/km bruto ($635/km neto) -> debe RECHAZAR por baja rentabilidad.
+        XCTAssertEqual(verdict.decision, .reject)
+        XCTAssertTrue(verdict.sectorMatch.passed)
+        XCTAssertEqual(verdict.sectorMatch.dropoffSector, "Tacarigua")
+    }
 }

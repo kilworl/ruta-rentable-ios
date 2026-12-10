@@ -63,13 +63,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func analyzeFrame(_ pixelBuffer: CVPixelBuffer) {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        // `.fast` usa < 12 MB RAM (evita que iOS cierre la extensión por límite de 50 MB) y corre en ~120 ms.
+        request.recognitionLevel = .fast
         request.usesLanguageCorrection = false
-        request.minimumTextHeight = 0.015
         request.recognitionLanguages = ["es-CO", "es-ES", "en-US"]
-        // Región inferior donde aparecen las tarjetas de oferta de Uber, DiDi e inDrive
-        // (excluye el 35% superior donde caen las notificaciones push de iOS).
-        request.regionOfInterest = CGRect(x: 0.0, y: 0.02, width: 1.0, height: 0.64)
+        // Región inferior donde aparece la tarjeta blanca de Uber/DiDi/inDrive (excluye el 40% superior).
+        request.regionOfInterest = CGRect(x: 0.0, y: 0.02, width: 1.0, height: 0.58)
 
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
         do {

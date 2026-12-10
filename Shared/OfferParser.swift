@@ -1,9 +1,9 @@
 import Foundation
 
 /// Extrae tarifa, distancia, tiempo, plataforma y direcciones SOLO desde tarjetas reales de oferta
-/// de Uber Driver, DiDi Conductor e inDrive (Colombia/LATAM). Bloquea falsos positivos y notificaciones propias.
+/// de Uber Driver (Aceptar / Me interesa / Moto / UberX), DiDi Conductor e inDrive (Colombia/LATAM).
 public enum OfferParser {
-    /// Textos que indican que estamos leyendo la propia app RutaRentable, sus notificaciones o resúmenes de ganancias.
+    /// Textos propios de RutaRentable, sus notificaciones o resúmenes de ganancias (bloquea falsos positivos y bucles).
     private static let selfOrNonOfferSignals = [
         "rutarentable",
         "neto/km",
@@ -27,16 +27,22 @@ public enum OfferParser {
         "resumen semanal"
     ]
 
-    /// Señales que SÍ aparecen en una tarjeta real de solicitud entrante de Uber, DiDi o inDrive.
+    /// Señales reales que aparecen en tarjetas entrantes de Uber Driver, DiDi Conductor o inDrive.
     private static let offerCardSignals = [
+        "me interesa",
         "aceptar",
         "accept",
         "exclusivo",
         "exclusive",
+        "/km est",
+        "incluido",
+        "verificado",
         "uberx",
         "uber moto",
         "uber flash",
+        "moto",
         "comfort",
+        "flash",
         "radar de viajes",
         "trip radar",
         "didi express",
@@ -75,7 +81,7 @@ public enum OfferParser {
             return nil
         }
 
-        // 3. Extraer tarifa real ignorando montos con "/km" o "/h".
+        // 3. Extraer tarifa real ignorando montos con "/km", "/h" o bonos "+$ 400".
         guard let fare = extractFare(from: fullText), fare >= 3500, fare <= 250_000 else {
             return nil
         }
@@ -140,18 +146,19 @@ public enum OfferParser {
         if lowerText.contains("didi") || lowerText.contains("pon tu precio") {
             return .didi
         }
-        if lowerText.contains("uber") || lowerText.contains("exclusivo") || lowerText.contains("exclusive")
+        if lowerText.contains("uber") || lowerText.contains("me interesa") || lowerText.contains("/km est")
+            || lowerText.contains("verificado") || lowerText.contains("exclusivo") || lowerText.contains("exclusive")
             || lowerText.contains("comfort") || lowerText.contains("radar de viajes") || lowerText.contains("trip radar")
-            || lowerText.contains("viaje de ") || lowerText.contains("de distancia") {
+            || lowerText.contains("moto") || lowerText.contains("viaje de ") || lowerText.contains("de distancia") {
             return .uber
         }
         return .unknown
     }
 
-    /// Soporta formatos colombianos: "$ 18.500", "COP 14.200", "$12,500", "COP 12.500,00".
-    /// Ignora números seguidos de `/km`, `/h`, `km` o `min`.
+    /// Soporta formatos colombianos: "$ 8.585", "$ 18.500", "COP 14.200", "$12,500".
+    /// Ignora números con `/km`, `/h` (ej. "$885/km est.") y bonos "+$ 400 incluido".
     public static func extractFare(from text: String) -> Double? {
-        let pattern = #"(?:COP|\$)\s*([0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]{4,6})(?:[.,][0-9]{2})?(?!\s*(?:/\s*(?:km|h|hr|hora)\b|km\b|min\b))"#
+        let pattern = #"(?<!\+)(?:COP|\$)\s*([0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]{4,6})(?:[.,][0-9]{2})?(?!\s*(?:/\s*(?:km|h|hr|hora)\b|km\b|min\b))"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
             return nil
         }
@@ -192,7 +199,7 @@ public enum OfferParser {
         return results
     }
 
-    /// Extrae duraciones en minutos ("5 min", "18 mins", "12 minutos").
+    /// Extrae duraciones en minutos ("4 min", "22 min", "18 mins").
     public static func extractDurationsMinutes(from text: String) -> [Double] {
         let pattern = #"([0-9]{1,3})\s*(?:min|mins|minutos?)\b"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
@@ -210,44 +217,73 @@ public enum OfferParser {
         return results
     }
 
-    /// Selecciona las líneas más probables de dirección (recogida y destino).
+    /// Extrae recogida y destino; primero busca las líneas justo debajo de cada "X min (Y km)" (layout exacto de Uber/DiDi).
     private static func extractAddresses(from lines: [String]) -> [String] {
-        let addressHints = [
-            "cl ", "cl.", "calle", "cra", "kr", "carrera", "av", "avenida", "tv", "transversal",
-            "dg", "diagonal", "barrio", "centro", "bocagrande", "manga", "crespo", "laguito",
-            "castillo", "popa", "torices", "pozon", "bazurto", "olaya", "boquilla", "marbella",
-            "cabrero", "aeropuerto", "terminal", "plaza", "mall", "hotel", "cartagena", "medellin",
-            "bogota", "barranquilla", "cali", ","
-        ]
-        let ignoreHints = [
-            "aceptar", "accept", "rechazar", "ofrecer", "exclusivo", "exclusive",
-            "efectivo", "tarjeta", "uberx", "uber moto", "didi", "didi express", "comfort", "radar de viajes"
+        let ignoreExact: Set<String> = [
+            "aceptar", "accept", "me interesa", "rechazar", "ofrecer", "exclusivo", "exclusive",
+            "efectivo", "tarjeta", "uberx", "uber moto", "moto", "didi", "didi express",
+            "comfort", "flash", "verificado", "radar de viajes", "trip radar"
         ]
 
-        var scored: [(index: Int, line: String)] = []
-        for (idx, line) in lines.enumerated() {
+        func isTimingLine(_ line: String) -> Bool {
             let low = line.lowercased()
-            if line.count < 5 { continue }
-            if ignoreHints.contains(where: { low == $0 }) { continue }
-            if low.hasPrefix("$") || low.hasPrefix("cop") { continue }
+            return (low.contains("min") && low.contains("km")) || low.range(of: #"\b\d+\s*min\b"#, options: .regularExpression) != nil
+        }
+
+        func isMetaOrButton(_ line: String) -> Bool {
+            let low = line.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            if ignoreExact.contains(low) { return true }
+            if low.contains("/km") || low.contains("incluido") || low.contains("verificado") { return true }
+            if low.hasPrefix("$") || low.hasPrefix("+$") || low.hasPrefix("cop") { return true }
+            return false
+        }
+
+        // Estrategia 1 (precisión máxima para Uber / DiDi): recoger líneas entre cada bloque de tiempo/km.
+        var groupedAfterTiming: [String] = []
+        var i = 0
+        while i < lines.count {
+            if isTimingLine(lines[i]) {
+                var parts: [String] = []
+                var j = i + 1
+                while j < lines.count && !isTimingLine(lines[j]) && !isMetaOrButton(lines[j]) && parts.count < 2 {
+                    parts.append(lines[j])
+                    j += 1
+                }
+                if !parts.isEmpty {
+                    groupedAfterTiming.append(parts.joined(separator: " "))
+                }
+                i = j
+            } else {
+                i += 1
+            }
+        }
+        if groupedAfterTiming.count >= 2 {
+            return [groupedAfterTiming[0], groupedAfterTiming[1]]
+        }
+
+        // Estrategia 2 (respaldo por palabras clave de dirección).
+        let addressHints = [
+            "cl ", "cl.", "calle", "cra", "kr", "carrera", "av", "avenida", "tv", "transversal",
+            "dg", "dg.", "diagonal", "variante", "barrio", "centro", "bocagrande", "manga", "crespo",
+            "laguito", "castillo", "popa", "torices", "pozon", "bazurto", "olaya", "boquilla", "marbella",
+            "cabrero", "aeropuerto", "terminal", "plaza", "mall", "hotel", "mamonal", "tacarigua", "cartagena", ","
+        ]
+
+        var scored: [String] = []
+        for line in lines {
+            let low = line.lowercased()
+            if line.count < 5 || isMetaOrButton(line) || isTimingLine(line) { continue }
             if addressHints.contains(where: { low.contains($0) }) {
-                scored.append((idx, line))
+                scored.append(line)
             }
         }
 
-        if scored.count >= 2 {
-            return [scored[0].line, scored[1].line]
-        }
-        if scored.count == 1 {
-            return [scored[0].line]
-        }
+        if scored.count >= 2 { return [scored[0], scored[1]] }
+        if !groupedAfterTiming.isEmpty { return groupedAfterTiming }
+        if scored.count == 1 { return [scored[0]] }
 
         let fallback = lines.filter { line in
-            let low = line.lowercased()
-            let hasLetters = line.rangeOfCharacter(from: .letters) != nil
-            return hasLetters && line.count >= 10
-                && !ignoreHints.contains(where: { low.contains($0) })
-                && !low.contains("min") && !low.contains("km") && !low.contains("$") && !low.contains("cop")
+            line.rangeOfCharacter(from: .letters) != nil && line.count >= 8 && !isMetaOrButton(line) && !isTimingLine(line)
         }
         return Array(fallback.prefix(2))
     }
