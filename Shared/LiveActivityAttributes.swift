@@ -1,6 +1,6 @@
 import Foundation
 
-#if canImport(ActivityKit)
+#if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 
 @available(iOS 17.0, *)
