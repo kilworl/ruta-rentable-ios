@@ -1,0 +1,49 @@
+name: iOS IPA (RutaRentable)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  test-and-build-ipa:
+    name: Test RutaCore & Build unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run RutaCore unit tests
+        run: swift test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS Release app
+        run: |
+          xcodebuild \
+            -project RutaRentable.xcodeproj \
+            -scheme RutaRentable \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/RutaRentable.app dist/Payload/
+          cd dist
+          zip -r -y ruta-rentable-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruta-rentable-unsigned-ipa
+          path: dist/ruta-rentable-unsigned.ipa
+          retention-days: 14
