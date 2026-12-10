@@ -167,4 +167,40 @@ final class RutaCoreTests: XCTestCase {
         XCTAssertEqual(badVerdict.decision, .reject)
         XCTAssertFalse(badVerdict.sectorMatch.passed)
     }
+
+    func testIgnoresOwnNotificationsAndNonOfferScreens() {
+        // Notificación propia de RutaRentable (no debe generar bucle)
+        let ownNotification = [
+            "RutaRentable",
+            "🔴 RECHAZA · Uber · $356.067 netos",
+            "$13.202/km · $316.843/h",
+            "Recogida muy lejos (14.1 km)"
+        ]
+        XCTAssertNil(OfferParser.parse(lines: ownNotification))
+
+        // Pantalla cualquiera con dinero y km pero sin señal de oferta real
+        let randomScreen = [
+            "Saldo actual",
+            "$ 380.000",
+            "14.1 km recorridos hoy",
+            "45 min conectado"
+        ]
+        XCTAssertNil(OfferParser.parse(lines: randomScreen))
+
+        // Tarjeta real de Uber Driver Colombia con comas decimales
+        let realUberColombia = [
+            "Exclusivo · UberX",
+            "COP 14.500",
+            "4 min (1,2 km) de distancia",
+            "Av San Martin, Bocagrande",
+            "Viaje de 12 min (4,1 km)",
+            "Calle Real, Manga",
+            "Aceptar"
+        ]
+        let parsed = OfferParser.parse(lines: realUberColombia)
+        XCTAssertNotNil(parsed)
+        XCTAssertEqual(parsed?.grossFare, 14500)
+        XCTAssertEqual(parsed?.pickupKm ?? 0, 1.2, accuracy: 0.05)
+        XCTAssertEqual(parsed?.tripKm ?? 0, 4.1, accuracy: 0.05)
+    }
 }

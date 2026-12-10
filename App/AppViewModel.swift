@@ -185,7 +185,7 @@ final class AppViewModel: ObservableObject {
         }
 
         let request = UNNotificationRequest(
-            identifier: "rr-verdict-\(UUID().uuidString)",
+            identifier: "rr-live-verdict",
             content: content,
             trigger: nil
         )

@@ -13,11 +13,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var isProcessing = false
     private var lastFingerprint: String?
     private var lastFingerprintAt: Date = .distantPast
+    private var lastNotificationAt: Date = .distantPast
 
-    /// Intervalo mínimo entre lecturas (~3 FPS) para mantener latencia baja y RAM estable.
-    private let minFrameInterval: CFTimeInterval = 0.32
+    /// Intervalo mínimo entre lecturas (~2.5 FPS) para mantener latencia baja y RAM estable.
+    private let minFrameInterval: CFTimeInterval = 0.40
     /// Evita repetir la misma oferta mientras sigue en pantalla.
-    private let duplicateCooldown: TimeInterval = 18.0
+    private let duplicateCooldown: TimeInterval = 20.0
+    /// Enfriamiento global para evitar ráfagas de notificaciones.
+    private let minNotificationGap: TimeInterval = 4.0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         store.setRadarActive(true)
@@ -60,11 +63,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func analyzeFrame(_ pixelBuffer: CVPixelBuffer) {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .fast
+        request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
+        request.minimumTextHeight = 0.015
         request.recognitionLanguages = ["es-CO", "es-ES", "en-US"]
-        // Región inferior/central donde aparecen las tarjetas de oferta de Uber, DiDi e inDrive.
-        request.regionOfInterest = CGRect(x: 0.0, y: 0.0, width: 1.0, height: 0.72)
+        // Región inferior donde aparecen las tarjetas de oferta de Uber, DiDi e inDrive
+        // (excluye el 35% superior donde caen las notificaciones push de iOS).
+        request.regionOfInterest = CGRect(x: 0.0, y: 0.02, width: 1.0, height: 0.64)
 
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
         do {
@@ -81,8 +86,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
         if offer.fingerprint == lastFingerprint, now.timeIntervalSince(lastFingerprintAt) < duplicateCooldown {
             return
         }
+        if now.timeIntervalSince(lastNotificationAt) < minNotificationGap {
+            return
+        }
         lastFingerprint = offer.fingerprint
         lastFingerprintAt = now
+        lastNotificationAt = now
 
         let economics = store.loadEconomics()
         let sectors = store.loadSectors()
@@ -124,7 +133,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         let request = UNNotificationRequest(
-            identifier: "rr-live-\(UUID().uuidString)",
+            identifier: "rr-live-verdict",
             content: content,
             trigger: nil
         )
