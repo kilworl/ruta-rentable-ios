@@ -34,6 +34,13 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
+      - name: Verify extension Info.plists contain NSExtension
+        run: |
+          for appex in BroadcastExtension.appex VerdictNotificationExtension.appex RutaWidgetsExtension.appex; do
+            plist="build/Build/Products/Release-iphoneos/RutaRentable.app/PlugIns/${appex}/Info.plist"
+            /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$plist"
+          done
+
       - name: Package unsigned IPA
         run: |
           mkdir -p dist/Payload

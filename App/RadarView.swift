@@ -67,7 +67,9 @@ struct RadarView: View {
                             )
                         )
                         .frame(width: 72, height: 72)
-                    BroadcastPickerButton(preferredExtensionBundleId: "co.rutarentable.app.broadcast")
+                    BroadcastPickerButton(
+                        preferredExtensionBundleId: "\(Bundle.main.bundleIdentifier ?? "co.rutarentable.app").broadcast"
+                    )
                         .frame(width: 64, height: 64)
                 }
 

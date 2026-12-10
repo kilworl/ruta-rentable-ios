@@ -25,14 +25,11 @@ targets:
       - path: Shared
         excludes:
           - "*.entitlements"
-    info:
-      path: App/Info.plist
-    entitlements:
-      path: Shared/RutaRentable.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.rutarentable.app
         INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Shared/RutaRentable.entitlements
     dependencies:
       - target: BroadcastExtension
         embed: true
@@ -52,14 +49,11 @@ targets:
         excludes:
           - "*.entitlements"
           - "LiveActivityAttributes.swift"
-    info:
-      path: BroadcastExtension/Info.plist
-    entitlements:
-      path: Shared/RutaRentable.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.rutarentable.app.broadcast
         INFOPLIST_FILE: BroadcastExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Shared/RutaRentable.entitlements
         SKIP_INSTALL: YES
 
   VerdictNotificationExtension:
@@ -73,14 +67,11 @@ targets:
         excludes:
           - "*.entitlements"
           - "LiveActivityAttributes.swift"
-    info:
-      path: VerdictNotificationExtension/Info.plist
-    entitlements:
-      path: Shared/RutaRentable.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.rutarentable.app.verdict-notification
         INFOPLIST_FILE: VerdictNotificationExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Shared/RutaRentable.entitlements
         SKIP_INSTALL: YES
 
   RutaWidgetsExtension:
@@ -91,14 +82,11 @@ targets:
         excludes:
           - "*.plist"
       - path: Shared/LiveActivityAttributes.swift
-    info:
-      path: RutaWidgetsExtension/Info.plist
-    entitlements:
-      path: Shared/RutaRentable.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.rutarentable.app.widgets
         INFOPLIST_FILE: RutaWidgetsExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Shared/RutaRentable.entitlements
         SKIP_INSTALL: YES
 
 schemes:
