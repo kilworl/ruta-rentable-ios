@@ -87,12 +87,15 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let economics = store.loadEconomics()
         let sectors = store.loadSectors()
         let filterSettings = store.loadSectorFilter()
+        let targetConfig = store.loadTargetDestination()
 
         let verdict = ProfitCalculator.evaluate(
             offer: offer,
             economics: economics,
             zones: sectors,
-            filterSettings: filterSettings
+            filterSettings: filterSettings,
+            targetConfig: targetConfig,
+            catalog: .shared
         )
         store.appendVerdict(verdict)
 
@@ -106,10 +109,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func postVerdictNotification(_ verdict: RideVerdict, playSound: Bool) {
         let content = UNMutableNotificationContent()
         content.categoryIdentifier = AppGroupConfig.verdictNotificationCategory
-        content.title = "\(verdict.decision.title) · \(verdict.offer.platform.rawValue) · \(CurrencyFormat.cop(verdict.netProfit)) netos"
+        content.interruptionLevel = .timeSensitive
+        let icon = verdict.decision == .accept ? "🟢" : (verdict.decision == .caution ? "🟡" : "🔴")
+        content.title = "\(icon) \(verdict.decision.title) · \(verdict.offer.platform.rawValue) · \(CurrencyFormat.cop(verdict.netProfit)) netos"
         content.subtitle = "\(CurrencyFormat.cop(verdict.netPerKm))/km · \(CurrencyFormat.cop(verdict.netPerHour))/h"
         content.body = verdict.reasons.isEmpty
-            ? "Sector y rentabilidad OK. ¡Aprovecha!"
+            ? "Te lleva a tu sector (\(verdict.sectorMatch.dropoffSector ?? "OK")) con buena ganancia. ¡Acepta!"
             : verdict.reasons.joined(separator: " • ")
         content.sound = playSound ? .default : nil
 

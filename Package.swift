@@ -11,7 +11,8 @@ let package = Package(
         .target(
             name: "RutaCore",
             path: "Shared",
-            exclude: ["RutaRentable.entitlements"]
+            exclude: ["RutaRentable.entitlements"],
+            resources: [.process("barrios-se-fue.json")]
         ),
         .testTarget(
             name: "RutaCoreTests",

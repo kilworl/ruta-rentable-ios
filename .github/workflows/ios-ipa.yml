@@ -34,12 +34,14 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
-      - name: Verify extension Info.plists contain NSExtension
+      - name: Verify extension Info.plists and barrios JSON bundled
         run: |
           for appex in BroadcastExtension.appex VerdictNotificationExtension.appex RutaWidgetsExtension.appex; do
             plist="build/Build/Products/Release-iphoneos/RutaRentable.app/PlugIns/${appex}/Info.plist"
             /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$plist"
           done
+          test -f "build/Build/Products/Release-iphoneos/RutaRentable.app/barrios-se-fue.json"
+          test -f "build/Build/Products/Release-iphoneos/RutaRentable.app/PlugIns/BroadcastExtension.appex/barrios-se-fue.json"
 
       - name: Package unsigned IPA
         run: |

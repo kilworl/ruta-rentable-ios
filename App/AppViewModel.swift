@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import UserNotifications
 
-#if canImport(ActivityKit)
+#if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 #endif
 
@@ -11,11 +11,15 @@ final class AppViewModel: ObservableObject {
     @Published var economics: DriverEconomics
     @Published var sectors: [SectorZone]
     @Published var sectorFilter: SectorFilterSettings
+    @Published var targetConfig: TargetDestinationConfig
     @Published var history: [RideVerdict]
     @Published var lastVerdict: RideVerdict?
     @Published var isRadarActive: Bool
     @Published var notificationsAuthorized: Bool = false
+    @Published var selectedTab: Int = 0
 
+    let catalog: BarrioCatalog = .shared
+    let locationManager = LocationManager()
     private let store: SharedAppStore
 
     init(store: SharedAppStore = .shared) {
@@ -23,9 +27,75 @@ final class AppViewModel: ObservableObject {
         self.economics = store.loadEconomics()
         self.sectors = store.loadSectors()
         self.sectorFilter = store.loadSectorFilter()
+        self.targetConfig = store.loadTargetDestination()
         self.history = store.loadHistory()
         self.lastVerdict = store.loadLastVerdict()
         self.isRadarActive = store.isRadarActive()
+
+        locationManager.onLocationUpdate = { [weak self] lat, lng in
+            self?.handleGpsUpdate(lat: lat, lng: lng)
+        }
+    }
+
+    var currentBarrio: BarrioItem? {
+        if let id = targetConfig.currentBarrioId, let found = catalog.barrio(id: id) {
+            return found
+        }
+        return catalog.popularBarrios.first
+    }
+
+    var targetBarrio: BarrioItem? {
+        catalog.barrio(id: targetConfig.targetBarrioId)
+    }
+
+    var blockedBarrios: [BarrioItem] {
+        targetConfig.blockedBarrioIds.compactMap { catalog.barrio(id: $0) }
+    }
+
+    var distanceToTargetKm: Double? {
+        guard let target = targetBarrio else { return nil }
+        let lat = targetConfig.currentLat ?? currentBarrio?.lat
+        let lng = targetConfig.currentLng ?? currentBarrio?.lng
+        guard let lat, let lng else { return nil }
+        return BarrioCatalog.distanceKm(lat1: lat, lng1: lng, lat2: target.lat, lng2: target.lng)
+    }
+
+    func handleGpsUpdate(lat: Double, lng: Double) {
+        targetConfig.currentLat = lat
+        targetConfig.currentLng = lng
+        if let nearest = catalog.nearestBarrio(lat: lat, lng: lng) {
+            targetConfig.currentBarrioId = nearest.barrio.id
+        }
+        store.saveTargetDestination(targetConfig)
+    }
+
+    func selectTargetBarrio(_ barrio: BarrioItem?) {
+        targetConfig.targetBarrioId = barrio?.id
+        // Si el barrio estaba vetado, lo sacamos de vetados al elegirlo como destino.
+        if let id = barrio?.id {
+            targetConfig.blockedBarrioIds.removeAll { $0 == id }
+        }
+        store.saveTargetDestination(targetConfig)
+    }
+
+    func saveTargetConfig() {
+        store.saveTargetDestination(targetConfig)
+    }
+
+    func toggleBlockedBarrio(_ barrio: BarrioItem) {
+        if targetConfig.blockedBarrioIds.contains(barrio.id) {
+            targetConfig.blockedBarrioIds.removeAll { $0 == barrio.id }
+        } else {
+            targetConfig.blockedBarrioIds.append(barrio.id)
+            if targetConfig.targetBarrioId == barrio.id {
+                targetConfig.targetBarrioId = nil
+            }
+        }
+        store.saveTargetDestination(targetConfig)
+    }
+
+    func isBlocked(_ barrio: BarrioItem) -> Bool {
+        targetConfig.blockedBarrioIds.contains(barrio.id)
     }
 
     func reloadFromSharedStore() {
@@ -38,61 +108,10 @@ final class AppViewModel: ObservableObject {
         store.saveEconomics(economics)
     }
 
-    func saveSectorFilter() {
-        store.saveSectorFilter(sectorFilter)
-    }
-
-    func cycleSectorStatus(_ zone: SectorZone) {
-        guard let idx = sectors.firstIndex(where: { $0.id == zone.id }) else { return }
-        sectors[idx].status = sectors[idx].status.next
-        store.saveSectors(sectors)
-    }
-
-    func setSectorStatus(_ zone: SectorZone, status: SectorStatus) {
-        guard let idx = sectors.firstIndex(where: { $0.id == zone.id }) else { return }
-        sectors[idx].status = status
-        store.saveSectors(sectors)
-    }
-
-    func addSector(name: String, city: String, rawKeywords: String, status: SectorStatus) {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return }
-        let keys = rawKeywords
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        let zone = SectorZone(
-            name: trimmedName,
-            city: city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Personalizado" : city,
-            keywords: keys.isEmpty ? [trimmedName] : keys,
-            status: status
-        )
-        sectors.insert(zone, at: 0)
-        store.saveSectors(sectors)
-    }
-
-    func deleteSector(_ zone: SectorZone) {
-        sectors.removeAll { $0.id == zone.id }
-        store.saveSectors(sectors)
-    }
-
-    func resetDefaultSectors() {
-        sectors = SectorZone.defaultCartagena
-        store.saveSectors(sectors)
-    }
-
     func clearHistory() {
         store.clearHistory()
         history = []
         lastVerdict = nil
-    }
-
-    var allowedSectors: [SectorZone] {
-        sectors.filter { $0.status == .allowed }
-    }
-
-    var blockedSectors: [SectorZone] {
-        sectors.filter { $0.status == .blocked }
     }
 
     func requestNotificationPermission() async {
@@ -101,14 +120,46 @@ final class AppViewModel: ObservableObject {
         notificationsAuthorized = granted
     }
 
-    /// Simula una oferta OCR real para probar el cálculo + filtro de sectores + notificación enriquecida.
+    /// Simula una oferta real desde tu ubicación actual hacia tu destino elegido (o un destino malo) y lanza el Push.
+    func simulateOfferToSelectedTarget() {
+        let origin = currentBarrio?.name ?? "Bocagrande"
+        let destination = targetBarrio?.name ?? "Manga"
+        let dist = max(distanceToTargetKm ?? 4.2, 2.5)
+        let mins = Int(max(dist * 3.0, 9.0))
+        let goodFare = Int(((dist + 1.0) * (economics.costPerKm + economics.minNetPerKm + 500) / 500).rounded() * 500)
+
+        simulateOffer(ocrLines: [
+            "UberX · Exclusivo",
+            "$ \(goodFare)",
+            "3 min (1.0 km)",
+            "\(origin), Cartagena",
+            "\(mins) min (\(String(format: "%.1f", dist)) km)",
+            "\(destination), Cartagena"
+        ])
+    }
+
+    func simulateBadOfferOutsideSector() {
+        let origin = currentBarrio?.name ?? "Centro Histórico"
+        let badBarrio = blockedBarrios.first?.name ?? "El Pozón"
+        simulateOffer(ocrLines: [
+            "DiDi Express",
+            "$ 12.000",
+            "5 min (1.8 km)",
+            "\(origin), Cartagena",
+            "24 min (11.5 km)",
+            "\(badBarrio), Cartagena"
+        ])
+    }
+
     func simulateOffer(ocrLines: [String]) {
         guard let offer = OfferParser.parse(lines: ocrLines) else { return }
         let verdict = ProfitCalculator.evaluate(
             offer: offer,
             economics: economics,
             zones: sectors,
-            filterSettings: sectorFilter
+            filterSettings: sectorFilter,
+            targetConfig: targetConfig,
+            catalog: catalog
         )
         store.appendVerdict(verdict)
         reloadFromSharedStore()
@@ -119,10 +170,12 @@ final class AppViewModel: ObservableObject {
     func postLocalVerdictNotification(_ verdict: RideVerdict) {
         let content = UNMutableNotificationContent()
         content.categoryIdentifier = AppGroupConfig.verdictNotificationCategory
-        content.title = "\(verdict.decision.title) · \(verdict.offer.platform.rawValue)"
-        content.subtitle = "\(CurrencyFormat.cop(verdict.netProfit)) netos (\(CurrencyFormat.cop(verdict.netPerKm))/km · \(CurrencyFormat.cop(verdict.netPerHour))/h)"
+        content.interruptionLevel = .timeSensitive
+        let icon = verdict.decision == .accept ? "🟢" : (verdict.decision == .caution ? "🟡" : "🔴")
+        content.title = "\(icon) \(verdict.decision.title) · \(verdict.offer.platform.rawValue) · \(CurrencyFormat.cop(verdict.netProfit)) netos"
+        content.subtitle = "\(CurrencyFormat.cop(verdict.netPerKm))/km · \(CurrencyFormat.cop(verdict.netPerHour))/h"
         content.body = verdict.reasons.isEmpty
-            ? "Cumple tu sector y rentabilidad mínima. ¡Dale aceptar!"
+            ? "Te lleva a tu sector (\(verdict.sectorMatch.dropoffSector ?? "OK")) con buena ganancia. ¡Acepta!"
             : verdict.reasons.joined(separator: " • ")
         content.sound = economics.playSoundAlert ? .default : nil
 
@@ -140,18 +193,16 @@ final class AppViewModel: ObservableObject {
     }
 
     func startLiveActivity() {
-        #if canImport(ActivityKit)
+        #if canImport(ActivityKit) && os(iOS)
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let summary = allowedSectors.prefix(3).map(\.name).joined(separator: ", ")
-        let attributes = RadarActivityAttributes(
-            allowedSectorSummary: summary.isEmpty ? "Todos los sectores" : summary
-        )
+        let targetText = targetBarrio?.name ?? "Modo libre (rentable)"
+        let attributes = RadarActivityAttributes(allowedSectorSummary: targetText)
         let state = RadarActivityAttributes.ContentState(
-            statusText: "Radar esperando ofertas…",
+            statusText: "Buscando ofertas hacia \(targetText)…",
             decision: "idle",
             netProfitText: "--",
             netPerKmText: "--",
-            sectorText: attributes.allowedSectorSummary
+            sectorText: targetText
         )
         let content = ActivityContent(state: state, staleDate: nil)
         _ = try? Activity<RadarActivityAttributes>.request(attributes: attributes, content: content)
@@ -159,7 +210,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func updateLiveActivity(with verdict: RideVerdict) {
-        #if canImport(ActivityKit)
+        #if canImport(ActivityKit) && os(iOS)
         let sectorText = [verdict.sectorMatch.pickupSector, verdict.sectorMatch.dropoffSector]
             .compactMap { $0 }
             .joined(separator: " → ")

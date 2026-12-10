@@ -52,6 +52,19 @@ public final class SharedAppStore: @unchecked Sendable {
         }
     }
 
+    public func loadTargetDestination() -> TargetDestinationConfig {
+        guard let data = defaults.data(forKey: AppGroupConfig.targetDestinationKey),
+              let value = try? decoder.decode(TargetDestinationConfig.self, from: data)
+        else { return TargetDestinationConfig() }
+        return value
+    }
+
+    public func saveTargetDestination(_ config: TargetDestinationConfig) {
+        if let data = try? encoder.encode(config) {
+            defaults.set(data, forKey: AppGroupConfig.targetDestinationKey)
+        }
+    }
+
     public func loadHistory() -> [RideVerdict] {
         guard let data = defaults.data(forKey: AppGroupConfig.historyKey),
               let value = try? decoder.decode([RideVerdict].self, from: data)

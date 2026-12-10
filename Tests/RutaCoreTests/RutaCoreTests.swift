@@ -105,4 +105,66 @@ final class RutaCoreTests: XCTestCase {
         XCTAssertEqual(verdict.decision, .reject)
         XCTAssertLessThan(verdict.netProfit, 0)
     }
+
+    func testLoadsAll210BarriosAndMatchesTargetDestination() {
+        let catalog = BarrioCatalog.shared
+        XCTAssertEqual(catalog.barrios.count, 210)
+
+        let manga = catalog.matchBarrio(in: "Calle Real, Manga, Cartagena")
+        let bocagrande = catalog.matchBarrio(in: "Av San Martin, Bocagrande")
+        let olaya = catalog.matchBarrio(in: "Olaya Herrera sector central")
+
+        XCTAssertNotNil(manga)
+        XCTAssertNotNil(bocagrande)
+        XCTAssertNotNil(olaya)
+
+        let targetConfig = TargetDestinationConfig(
+            targetBarrioId: manga?.id,
+            targetRadiusKm: 2.0,
+            allowOnTheWay: true,
+            blockedBarrioIds: [olaya?.id].compactMap { $0 },
+            currentLat: bocagrande?.lat,
+            currentLng: bocagrande?.lng,
+            currentBarrioId: bocagrande?.id
+        )
+
+        // Oferta rentable hacia Manga -> ACEPTA
+        let goodOffer = OfferParser.parse(lines: [
+            "UberX",
+            "$ 16.500",
+            "4 min (1.0 km)",
+            "Av San Martin, Bocagrande",
+            "11 min (3.8 km)",
+            "Calle Real, Manga"
+        ])!
+        let goodVerdict = ProfitCalculator.evaluate(
+            offer: goodOffer,
+            economics: DriverEconomics(),
+            zones: [],
+            filterSettings: SectorFilterSettings(),
+            targetConfig: targetConfig,
+            catalog: catalog
+        )
+        XCTAssertEqual(goodVerdict.decision, .accept)
+
+        // Oferta hacia Olaya (vetado / fuera de destino) -> RECHAZA
+        let badOffer = OfferParser.parse(lines: [
+            "DiDi Express",
+            "$ 26.000",
+            "4 min (1.0 km)",
+            "Bocagrande",
+            "20 min (9.0 km)",
+            "Olaya Herrera, Calle Colombia"
+        ])!
+        let badVerdict = ProfitCalculator.evaluate(
+            offer: badOffer,
+            economics: DriverEconomics(),
+            zones: [],
+            filterSettings: SectorFilterSettings(),
+            targetConfig: targetConfig,
+            catalog: catalog
+        )
+        XCTAssertEqual(badVerdict.decision, .reject)
+        XCTAssertFalse(badVerdict.sectorMatch.passed)
+    }
 }

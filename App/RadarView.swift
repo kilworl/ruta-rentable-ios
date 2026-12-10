@@ -2,22 +2,23 @@ import SwiftUI
 
 struct RadarView: View {
     @EnvironmentObject private var vm: AppViewModel
+    @State private var showGuide = true
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    if showGuide {
+                        quickGuideCard
+                    }
+                    routeSelectorCard
                     radarHeroCard
-                    activeSectorSummaryCard
 
                     if let last = vm.lastVerdict {
                         verdictCard(last)
-                    } else {
-                        emptyVerdictCard
                     }
 
                     simulatorCard
-                    howItWorksCard
                 }
                 .padding(16)
             }
@@ -26,14 +27,166 @@ struct RadarView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        vm.startLiveActivity()
+                        showGuide.toggle()
                     } label: {
-                        Label("Isla / Widget", systemImage: "platter.filled.top.iphone")
-                            .font(.caption.bold())
+                        Label("Guía", systemImage: "questionmark.circle")
+                            .font(.subheadline)
                     }
                 }
             }
         }
+    }
+
+    private var quickGuideCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Cómo funciona (ya viene configurado)", systemImage: "sparkles")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Color(red: 0.25, green: 0.90, blue: 0.60))
+                Spacer()
+                Button("Entendido") {
+                    withAnimation { showGuide = false }
+                }
+                .font(.caption.bold())
+                .foregroundStyle(.white.opacity(0.65))
+            }
+
+            guideStep("1", "Tomamos tu ubicación GPS para saber en qué barrio estás.")
+            guideStep("2", "Elige abajo hacia qué sector de Cartagena quieres ir (210 barrios cargados).")
+            guideStep("3", "Activa el Radar y pasa a Uber, DiDi o inDrive: te llega una notificación push en 🟢 verde solo si va hacia tu sector y te deja ganancia real.")
+        }
+        .padding(15)
+        .background(Color(red: 0.08, green: 0.16, blue: 0.18), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(Color(red: 0.13, green: 0.80, blue: 0.48).opacity(0.35), lineWidth: 1)
+        )
+    }
+
+    private func guideStep(_ num: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(num)
+                .font(.caption2.weight(.black))
+                .frame(width: 20, height: 20)
+                .background(Color(red: 0.13, green: 0.80, blue: 0.48), in: Circle())
+                .foregroundStyle(.black)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.88))
+        }
+    }
+
+    private var routeSelectorCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // Paso 1: Mi ubicación GPS
+            HStack(spacing: 12) {
+                Image(systemName: "location.fill")
+                    .font(.title3)
+                    .foregroundStyle(.cyan)
+                    .frame(width: 38, height: 38)
+                    .background(.cyan.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("PASO 1 · ESTOY EN")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white.opacity(0.55))
+                    Text(vm.currentBarrio?.name ?? "Detectando barrio…")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text(vm.locationManager.statusText)
+                        .font(.caption2)
+                        .foregroundStyle(.cyan.opacity(0.85))
+                }
+                Spacer()
+                Button {
+                    vm.locationManager.requestLocation()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.subheadline.bold())
+                        .padding(10)
+                        .background(.white.opacity(0.08), in: Circle())
+                        .foregroundStyle(.white)
+                }
+            }
+
+            Divider().overlay(.white.opacity(0.1))
+
+            // Paso 2: Destino elegido
+            HStack(spacing: 12) {
+                Image(systemName: "flag.checkered.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(Color(red: 0.13, green: 0.80, blue: 0.48))
+                    .frame(width: 38, height: 38)
+                    .background(Color.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("PASO 2 · VOY PARA ESTE SECTOR")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white.opacity(0.55))
+                    Text(vm.targetBarrio?.name ?? "Modo libre (cualquier sector rentable)")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    if let target = vm.targetBarrio {
+                        let distText = vm.distanceToTargetKm.map { String(format: "A %.1f km de ti · ", $0) } ?? ""
+                        Text("\(distText)Radio \(String(format: "%.1f", vm.targetConfig.targetRadiusKm)) km · \(target.zone)")
+                            .font(.caption2)
+                            .foregroundStyle(.green.opacity(0.85))
+                    } else {
+                        Text("Toca un sector abajo o abre el mapa de 210 barrios")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                }
+                Spacer()
+                if vm.targetBarrio != nil {
+                    Button {
+                        vm.selectTargetBarrio(nil)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.white.opacity(0.45))
+                    }
+                }
+            }
+
+            // Chips rápidos 1 toque
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(vm.catalog.popularBarrios) { barrio in
+                        let selected = vm.targetConfig.targetBarrioId == barrio.id
+                        Button {
+                            vm.selectTargetBarrio(selected ? nil : barrio)
+                        } label: {
+                            Text(barrio.name)
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(
+                                    selected ? Color(red: 0.13, green: 0.80, blue: 0.48) : Color.white.opacity(0.08),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(selected ? .black : .white)
+                        }
+                    }
+                }
+            }
+
+            Button {
+                vm.selectedTab = 1
+            } label: {
+                Label("Ver mapa de Cartagena y elegir entre 210 barrios", systemImage: "map.fill")
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                    .foregroundStyle(.white)
+            }
+        }
+        .padding(16)
+        .background(Color(red: 0.09, green: 0.12, blue: 0.18), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(.white.opacity(0.08), lineWidth: 1)
+        )
     }
 
     private var radarHeroCard: some View {
@@ -43,12 +196,12 @@ struct RadarView: View {
                     Circle()
                         .fill(vm.isRadarActive ? Color.green : Color.orange)
                         .frame(width: 10, height: 10)
-                    Text(vm.isRadarActive ? "RADAR ACTIVO EN PANTALLA" : "RADAR EN ESPERA")
+                    Text(vm.isRadarActive ? "PASO 3 · RADAR ACTIVO" : "PASO 3 · ACTIVA EL RADAR")
                         .font(.caption.bold())
                         .foregroundStyle(vm.isRadarActive ? .green : .orange)
                 }
                 Spacer()
-                Text("OCR < 0.3s")
+                Text("Push < 0.3s")
                     .font(.caption2.bold())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -74,10 +227,10 @@ struct RadarView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Toca el botón para iniciar")
+                    Text("Toca aquí para encender el Radar")
                         .font(.headline)
                         .foregroundStyle(.white)
-                    Text("Selecciona «RutaRentable Radar» y pasa a Uber, DiDi o inDrive. Te avisamos en verde solo si conviene y está en tu sector.")
+                    Text("Elige «RutaRentable Radar» y pasa a Uber, DiDi o inDrive. Recibirás Push Notifications arriba con el semáforo.")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.75))
                 }
@@ -87,7 +240,7 @@ struct RadarView: View {
                 Button {
                     Task { await vm.requestNotificationPermission() }
                 } label: {
-                    Label("Activar notificaciones para ver el semáforo encima de Uber/DiDi", systemImage: "bell.badge.fill")
+                    Label("Activar Push Notifications (obligatorio para ver alertas)", systemImage: "bell.badge.fill")
                         .font(.caption.bold())
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -102,66 +255,6 @@ struct RadarView: View {
             RoundedRectangle(cornerRadius: 22)
                 .stroke(.white.opacity(0.08), lineWidth: 1)
         )
-    }
-
-    private var activeSectorSummaryCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label(
-                    vm.sectorFilter.strictMode ? "Filtro estricto de sector ACTIVO" : "Filtro estricto desactivado",
-                    systemImage: "scope"
-                )
-                .font(.subheadline.bold())
-                .foregroundStyle(vm.sectorFilter.strictMode ? .green : .secondary)
-                Spacer()
-                Text("\(vm.allowedSectors.count) permitidos")
-                    .font(.caption.bold())
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(vm.allowedSectors) { zone in
-                        Text(zone.name)
-                            .font(.caption.bold())
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.green.opacity(0.18), in: Capsule())
-                            .foregroundStyle(Color(red: 0.45, green: 0.95, blue: 0.65))
-                    }
-                    ForEach(vm.blockedSectors) { zone in
-                        Text("⛔ \(zone.name)")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.red.opacity(0.18), in: Capsule())
-                            .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.55))
-                    }
-                }
-            }
-
-            HStack(spacing: 12) {
-                metricPill(label: "Mín. neto/km", value: CurrencyFormat.cop(vm.economics.minNetPerKm))
-                metricPill(label: "Mín. neto/h", value: CurrencyFormat.cop(vm.economics.minNetPerHour))
-                metricPill(label: "Costo/km", value: CurrencyFormat.cop(vm.economics.costPerKm))
-            }
-        }
-        .padding(16)
-        .background(Color(red: 0.09, green: 0.12, blue: 0.18), in: RoundedRectangle(cornerRadius: 18))
-    }
-
-    private func metricPill(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.55))
-            Text(value)
-                .font(.caption.bold())
-                .foregroundStyle(.white)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func verdictCard(_ v: RideVerdict) -> some View {
@@ -199,15 +292,12 @@ struct RadarView: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Recogida: \(v.offer.pickupAddress.isEmpty ? "—" : v.offer.pickupAddress) (\(v.sectorMatch.pickupSector ?? "Sin sector"))")
+                Text("Recogida: \(v.sectorMatch.pickupSector ?? v.offer.pickupAddress)")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-                Text("Destino: \(v.offer.dropoffAddress.isEmpty ? "—" : v.offer.dropoffAddress) (\(v.sectorMatch.dropoffSector ?? "Sin sector"))")
+                    .foregroundStyle(.white.opacity(0.85))
+                Text("Destino: \(v.sectorMatch.dropoffSector ?? v.offer.dropoffAddress)")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-                Text("Distancia total: \(String(format: "%.1f", v.offer.totalKm)) km · Tiempo: \(Int(v.offer.totalMinutes)) min · Costo gas/desgaste: \(CurrencyFormat.cop(v.operatingCost))")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(.white.opacity(0.85))
             }
 
             if !v.reasons.isEmpty {
@@ -215,7 +305,7 @@ struct RadarView: View {
                     ForEach(v.reasons, id: \.self) { reason in
                         Text("• \(reason)")
                             .font(.caption.bold())
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(.white.opacity(0.9))
                     }
                 }
                 .padding(10)
@@ -231,104 +321,53 @@ struct RadarView: View {
         )
     }
 
-    private var emptyVerdictCard: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "car.front.waves.up")
-                .font(.largeTitle)
-                .foregroundStyle(.white.opacity(0.4))
-            Text("Aún no se ha evaluado ninguna oferta")
-                .font(.subheadline.bold())
+    private func metricPill(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.55))
+            Text(value)
+                .font(.caption.bold())
                 .foregroundStyle(.white)
-            Text("Activa el Radar arriba o usa el Simulador aquí abajo para probar cómo responde el semáforo y la notificación.")
-                .font(.caption)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white.opacity(0.6))
         }
-        .frame(maxWidth: .infinity)
-        .padding(22)
-        .background(Color(red: 0.09, green: 0.12, blue: 0.18), in: RoundedRectangle(cornerRadius: 18))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var simulatorCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Probar motor ahora (Simulador)")
+            Text("Probar Push Notification ahora")
                 .font(.subheadline.bold())
                 .foregroundStyle(.white)
-            Text("Simula tarjetas reales de Uber, DiDi o inDrive para verificar tu filtro de sectores y el banner de notificación.")
+            Text("Toca para simular una oferta real desde tu ubicación actual y ver cómo te avisa la notificación arriba:")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.65))
 
-            VStack(spacing: 8) {
-                simButton(
-                    title: "🟢 Rentable en sector (Bocagrande → Manga · $16.500)",
-                    color: .green
-                ) {
-                    vm.simulateOffer(ocrLines: [
-                        "UberX · Exclusivo",
-                        "$ 16.500",
-                        "4 min (1.1 km)",
-                        "Av San Martin, Bocagrande",
-                        "11 min (3.8 km)",
-                        "Calle Real, Manga"
-                    ])
-                }
+            Button {
+                vm.simulateOfferToSelectedTarget()
+            } label: {
+                let dest = vm.targetBarrio?.name ?? "Manga"
+                Text("🟢 Probar buena oferta hacia \(dest)")
+                    .font(.caption.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Color.green.opacity(0.18), in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(.white)
+            }
 
-                simButton(
-                    title: "🔴 Sector vetado aunque pague bien (Centro → El Pozón · $28.000)",
-                    color: .red
-                ) {
-                    vm.simulateOffer(ocrLines: [
-                        "DiDi Express",
-                        "$ 28.000",
-                        "3 min (0.9 km)",
-                        "Centro Historico, Torre del Reloj",
-                        "26 min (12.5 km)",
-                        "El Pozon, Cartagena"
-                    ])
-                }
-
-                simButton(
-                    title: "🔴 Pérdida de dinero (inDrive · $7.000 · 9.5 km)",
-                    color: .orange
-                ) {
-                    vm.simulateOffer(ocrLines: [
-                        "inDrive · Ofrecer tarifa",
-                        "COP 7.000",
-                        "6 min (2.5 km)",
-                        "Crespo, Cartagena",
-                        "19 min (7.0 km)",
-                        "Bocagrande, Carrera 3"
-                    ])
-                }
+            Button {
+                vm.simulateBadOfferOutsideSector()
+            } label: {
+                Text("🔴 Probar oferta mala / fuera de sector")
+                    .font(.caption.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Color.red.opacity(0.18), in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(.white)
             }
         }
         .padding(16)
         .background(Color(red: 0.09, green: 0.12, blue: 0.18), in: RoundedRectangle(cornerRadius: 18))
-    }
-
-    private func simButton(title: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.bold())
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
-                .foregroundStyle(.white)
-        }
-    }
-
-    private var howItWorksCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("¿Por qué es tan rápido?")
-                .font(.caption.bold())
-                .foregroundStyle(.white.opacity(0.85))
-            Text("Todo el OCR (Apple Vision), el cálculo neto y el filtro de sectores corren 100% offline dentro de tu iPhone sin llamar servidores externos (~0.25s). Tú siempre decides tocar Aceptar para proteger tu cuenta de Uber/DiDi/inDrive.")
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.6))
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
     }
 }

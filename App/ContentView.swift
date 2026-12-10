@@ -1,28 +1,37 @@
 import SwiftUI
 
 struct ContentView: View {
+    @EnvironmentObject private var vm: AppViewModel
+
     var body: some View {
-        TabView {
+        TabView(selection: $vm.selectedTab) {
             RadarView()
                 .tabItem {
-                    Label("Radar", systemImage: "dot.radiowaves.left.and.right")
+                    Label("Inicio", systemImage: "dot.radiowaves.left.and.right")
                 }
+                .tag(0)
 
             SectorsView()
                 .tabItem {
-                    Label("Sectores", systemImage: "map.fill")
+                    Label("Mapa y Sectores", systemImage: "map.fill")
                 }
+                .tag(1)
 
             EconomicsView()
                 .tabItem {
                     Label("Renta", systemImage: "dollarsign.circle.fill")
                 }
+                .tag(2)
 
             HistoryView()
                 .tabItem {
                     Label("Historial", systemImage: "clock.arrow.circlepath")
                 }
+                .tag(3)
         }
         .tint(Color(red: 0.13, green: 0.80, blue: 0.48))
+        .onAppear {
+            vm.locationManager.requestLocation()
+        }
     }
 }
