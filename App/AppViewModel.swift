@@ -184,12 +184,27 @@ final class AppViewModel: ObservableObject {
             content.userInfo = ["verdict_json": jsonString]
         }
 
-        let request = UNNotificationRequest(
-            identifier: "rr-live-verdict",
-            content: content,
-            trigger: nil
-        )
-        UNUserNotificationCenter.current().add(request)
+        content.threadIdentifier = "rr-live-verdict"
+        content.relevanceScore = 1.0
+
+        // Un identificador nuevo por oferta: si se reutiliza el mismo, iOS solo
+        // reemplaza la notificacion en el centro de notificaciones sin volver a
+        // mostrar el banner ni sonar. Se limpian las anteriores para no acumular.
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+            let old = delivered
+                .map { $0.request.identifier }
+                .filter { $0.hasPrefix("rr-live-verdict") }
+            if !old.isEmpty {
+                center.removeDeliveredNotifications(withIdentifiers: old)
+            }
+            let request = UNNotificationRequest(
+                identifier: "rr-live-verdict-\(UUID().uuidString)",
+                content: content,
+                trigger: nil
+            )
+            center.add(request)
+        }
     }
 
     func startLiveActivity() {
