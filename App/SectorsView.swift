@@ -4,6 +4,8 @@ import SwiftUI
 struct SectorsView: View {
     @EnvironmentObject private var vm: AppViewModel
     @State private var searchText = ""
+    @State private var showLassoMap = false
+    @State private var expandedZones: Set<String> = []
     @State private var cameraPosition: MapCameraPosition = .region(
         MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: 10.415, longitude: -75.525),
@@ -40,13 +42,18 @@ struct SectorsView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 mapHeader
+                drawButton
                 controlsStrip
                 barrioList
             }
             .background(Color(red: 0.05, green: 0.07, blue: 0.11))
             .navigationTitle("Mapa y 210 Sectores")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: "Buscar barrio (ej. Bocagrande, Manga, Crespo)")
+            .searchable(text: $searchText, prompt: "Buscar barrio o zona (ej. Manga, Zona Sur)")
+            .fullScreenCover(isPresented: $showLassoMap) {
+                BarrioLassoMapView()
+                    .environmentObject(vm)
+            }
         }
     }
 
@@ -149,6 +156,9 @@ struct SectorsView: View {
 
     private var barrioList: some View {
         List {
+            quickActionsSection
+
+            Section {
             ForEach(filteredBarrios) { barrio in
                 let isTarget = vm.targetConfig.targetBarrioId == barrio.id
                 let isBlocked = vm.isBlocked(barrio)
@@ -204,7 +214,163 @@ struct SectorsView: View {
                     .buttonStyle(.plain)
                 }
             }
+            } header: {
+                Text(searchText.isEmpty ? "Barrios" : "Resultados (\(filteredBarrios.count))")
+            }
         }
         .listStyle(.plain)
+    }
+
+    // MARK: - Selección rápida (dibujo, zonas y búsqueda)
+
+    private var drawButton: some View {
+        Button {
+            showLassoMap = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "lasso")
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Dibujar en el mapa")
+                        .font(.subheadline.bold())
+                    Text("Encierra con el dedo los barrios donde sí quieres trabajar")
+                        .font(.caption2)
+                        .opacity(0.8)
+                }
+                Spacer()
+                Text("\(vm.allowedBarrioCount)/\(vm.catalog.barrios.count)")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.25), in: Capsule())
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color(red: 0.10, green: 0.45, blue: 0.32))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private struct ZoneGroup: Identifiable {
+        let id: String
+        let ids: [String]
+        let subzones: [(name: String, ids: [String])]
+    }
+
+    private var zoneGroups: [ZoneGroup] {
+        var macroOrder: [String] = []
+        var byMacro: [String: [BarrioItem]] = [:]
+        for b in vm.catalog.barrios {
+            let macro = BarrioSelection.macroZone(of: b.zone)
+            if byMacro[macro] == nil { macroOrder.append(macro) }
+            byMacro[macro, default: []].append(b)
+        }
+        return macroOrder.sorted().map { macro in
+            let items = byMacro[macro] ?? []
+            var subOrder: [String] = []
+            var bySub: [String: [String]] = [:]
+            for b in items {
+                if bySub[b.zone] == nil { subOrder.append(b.zone) }
+                bySub[b.zone, default: []].append(b.id)
+            }
+            let subs = subOrder.sorted().map { (name: $0, ids: bySub[$0] ?? []) }
+            return ZoneGroup(id: macro, ids: items.map(\.id), subzones: subs.count > 1 ? subs : [])
+        }
+    }
+
+    private func allowedCount(_ ids: [String]) -> Int {
+        let blocked = Set(vm.targetConfig.blockedBarrioIds)
+        return ids.reduce(0) { $0 + (blocked.contains($1) ? 0 : 1) }
+    }
+
+    private var quickActionsSection: some View {
+        Section {
+            HStack(spacing: 8) {
+                Text("\(vm.allowedBarrioCount) de \(vm.catalog.barrios.count) permitidos")
+                    .font(.caption.bold())
+                    .foregroundStyle(.green)
+                Spacer()
+                smallButton("Todos", .green) { vm.allowAllBarrios() }
+                smallButton("Ninguno", .red) { vm.blockAllBarrios() }
+                Button {
+                    vm.undoBarrioSelection()
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+                .disabled(!vm.canUndoSelection)
+                .accessibilityLabel("Deshacer")
+            }
+
+            if !searchText.isEmpty && !filteredBarrios.isEmpty {
+                let ids = filteredBarrios.map(\.id)
+                HStack(spacing: 8) {
+                    Text("\(allowedCount(ids))/\(ids.count) resultados permitidos")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                    Spacer()
+                    smallButton("Permitir", .green) { vm.setBarrios(ids, allowed: true) }
+                    smallButton("Vetar", .red) { vm.setBarrios(ids, allowed: false) }
+                }
+            }
+
+            ForEach(zoneGroups) { group in
+                zoneRow(name: group.id, ids: group.ids, bold: true, expandable: !group.subzones.isEmpty)
+                if expandedZones.contains(group.id) {
+                    ForEach(group.subzones, id: \.name) { sub in
+                        zoneRow(name: sub.name, ids: sub.ids, bold: false, expandable: false)
+                            .padding(.leading, 18)
+                    }
+                }
+            }
+        } header: {
+            Text("Selección rápida por zona")
+        }
+    }
+
+    private func zoneRow(name: String, ids: [String], bold: Bool, expandable: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                guard expandable else { return }
+                withAnimation {
+                    if expandedZones.contains(name) { expandedZones.remove(name) } else { expandedZones.insert(name) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if expandable {
+                        Image(systemName: expandedZones.contains(name) ? "chevron.down" : "chevron.right")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(name)
+                            .font(bold ? .caption.bold() : .caption)
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text("\(allowedCount(ids)) de \(ids.count) permitidos")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            smallButton("Permitir", .green) { vm.setBarrios(ids, allowed: true) }
+            smallButton("Vetar", .red) { vm.setBarrios(ids, allowed: false) }
+        }
+    }
+
+    private func smallButton(_ title: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption2.bold())
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(color.opacity(0.22), in: Capsule())
+                .foregroundStyle(color)
+        }
+        .buttonStyle(.plain)
     }
 }
