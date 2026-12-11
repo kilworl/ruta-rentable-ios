@@ -1,0 +1,234 @@
+{
+ "imageWidth": 828,
+ "imageHeight": 1792,
+ "lumaWidth": 270,
+ "lumaHeight": 584,
+ "pythonCardRect": {
+  "minX": 0.04468599033816425,
+  "minY": 0.49441964285714285,
+  "maxX": 0.9565217391304348,
+  "maxY": 0.9369419642857143
+ },
+ "boxes": [
+  {
+   "text": "4:51",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.08333,
+    "minY": 0.01283,
+    "maxX": 0.17512,
+    "maxY": 0.03404
+   }
+  },
+  {
+   "text": "a de",
+   "confidence": 0.97,
+   "rect": {
+    "minX": 0.0,
+    "minY": 0.0346,
+    "maxX": 0.13406,
+    "maxY": 0.06362
+   }
+  },
+  {
+   "text": "EL POZÓ 6",
+   "confidence": 0.924,
+   "rect": {
+    "minX": 0.5,
+    "minY": 0.09766,
+    "maxX": 0.74758,
+    "maxY": 0.12221
+   }
+  },
+  {
+   "text": "E",
+   "confidence": 0.996,
+   "rect": {
+    "minX": 0.00966,
+    "minY": 0.14286,
+    "maxX": 0.0314,
+    "maxY": 0.15402
+   }
+  },
+  {
+   "text": "NDE",
+   "confidence": 0.998,
+   "rect": {
+    "minX": 0.0,
+    "minY": 0.17132,
+    "maxX": 0.10628,
+    "maxY": 0.19308
+   }
+  },
+  {
+   "text": "ALBORNOZ",
+   "confidence": 0.999,
+   "rect": {
+    "minX": 0.11957,
+    "minY": 0.26116,
+    "maxX": 0.37198,
+    "maxY": 0.28013
+   }
+  },
+  {
+   "text": "ARROZ BARATO",
+   "confidence": 0.998,
+   "rect": {
+    "minX": 0.18116,
+    "minY": 0.31473,
+    "maxX": 0.54469,
+    "maxY": 0.33482
+   }
+  },
+  {
+   "text": "Oro",
+   "confidence": 0.89,
+   "rect": {
+    "minX": 0.00362,
+    "minY": 0.36886,
+    "maxX": 0.06763,
+    "maxY": 0.38393
+   }
+  },
+  {
+   "text": "Turb",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.90217,
+    "minY": 0.41016,
+    "maxX": 0.99879,
+    "maxY": 0.43248
+   }
+  },
+  {
+   "text": "Moto",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.14734,
+    "minY": 0.51228,
+    "maxX": 0.25483,
+    "maxY": 0.53237
+   }
+  },
+  {
+   "text": "Exclusivo",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.30193,
+    "minY": 0.5106,
+    "maxX": 0.48309,
+    "maxY": 0.53292
+   }
+  },
+  {
+   "text": "X",
+   "confidence": 0.924,
+   "rect": {
+    "minX": 0.84783,
+    "minY": 0.524,
+    "maxX": 0.88164,
+    "maxY": 0.53906
+   }
+  },
+  {
+   "text": "$ 14.632",
+   "confidence": 0.998,
+   "rect": {
+    "minX": 0.06522,
+    "minY": 0.54911,
+    "maxX": 0.48068,
+    "maxY": 0.60045
+   }
+  },
+  {
+   "text": "$732/km est.",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.07126,
+    "minY": 0.60882,
+    "maxX": 0.36957,
+    "maxY": 0.63449
+   }
+  },
+  {
+   "text": "4,87 (79)",
+   "confidence": 0.99,
+   "rect": {
+    "minX": 0.13527,
+    "minY": 0.64453,
+    "maxX": 0.32005,
+    "maxY": 0.6702
+   }
+  },
+  {
+   "text": "Verificado",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.14614,
+    "minY": 0.68973,
+    "maxX": 0.34662,
+    "maxY": 0.71205
+   }
+  },
+  {
+   "text": "o",
+   "confidence": 0.669,
+   "rect": {
+    "minX": 0.08937,
+    "minY": 0.7567,
+    "maxX": 0.10507,
+    "maxY": 0.76395
+   }
+  },
+  {
+   "text": "10 min (5.0 km)",
+   "confidence": 0.981,
+   "rect": {
+    "minX": 0.1256,
+    "minY": 0.74833,
+    "maxX": 0.42029,
+    "maxY": 0.77288
+   }
+  },
+  {
+   "text": "Vía Sin Nombre, Zona Industrial",
+   "confidence": 0.987,
+   "rect": {
+    "minX": 0.12802,
+    "minY": 0.77176,
+    "maxX": 0.70894,
+    "maxY": 0.79408
+   }
+  },
+  {
+   "text": "28 min (15.0 km)",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.1256,
+    "minY": 0.79799,
+    "maxX": 0.43961,
+    "maxY": 0.82199
+   }
+  },
+  {
+   "text": "Cra. 108 39, Pradera",
+   "confidence": 0.996,
+   "rect": {
+    "minX": 0.13164,
+    "minY": 0.8231,
+    "maxX": 0.49758,
+    "maxY": 0.84375
+   }
+  },
+  {
+   "text": "Aceptar contrato de renta",
+   "confidence": 0.998,
+   "rect": {
+    "minX": 0.22464,
+    "minY": 0.88281,
+    "maxX": 0.76691,
+    "maxY": 0.9096
+   }
+  }
+ ]
+}

@@ -1,0 +1,234 @@
+{
+ "imageWidth": 828,
+ "imageHeight": 1792,
+ "lumaWidth": 270,
+ "lumaHeight": 584,
+ "pythonCardRect": {
+  "minX": 0.04468599033816425,
+  "minY": 0.4609375,
+  "maxX": 0.9565217391304348,
+  "maxY": 0.9369419642857143
+ },
+ "boxes": [
+  {
+   "text": "4:411",
+   "confidence": 0.943,
+   "rect": {
+    "minX": 0.05556,
+    "minY": 0.01507,
+    "maxX": 0.18841,
+    "maxY": 0.03962
+   }
+  },
+  {
+   "text": "EL CAIRO",
+   "confidence": 0.997,
+   "rect": {
+    "minX": 0.33333,
+    "minY": 0.02511,
+    "maxX": 0.55072,
+    "maxY": 0.04408
+   }
+  },
+  {
+   "text": "2LL",
+   "confidence": 0.898,
+   "rect": {
+    "minX": 0.89976,
+    "minY": 0.02065,
+    "maxX": 0.99879,
+    "maxY": 0.04241
+   }
+  },
+  {
+   "text": "ESTRE",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.8587,
+    "minY": 0.0452,
+    "maxX": 0.99879,
+    "maxY": 0.0625
+   }
+  },
+  {
+   "text": "DG.",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.1872,
+    "minY": 0.05246,
+    "maxX": 0.24155,
+    "maxY": 0.08705
+   }
+  },
+  {
+   "text": "2",
+   "confidence": 0.954,
+   "rect": {
+    "minX": 0.20773,
+    "minY": 0.08203,
+    "maxX": 0.25845,
+    "maxY": 0.11049
+   }
+  },
+  {
+   "text": "LA CAR",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.82729,
+    "minY": 0.08315,
+    "maxX": 0.99758,
+    "maxY": 0.101
+   }
+  },
+  {
+   "text": "ALBORNOZ",
+   "confidence": 0.999,
+   "rect": {
+    "minX": 0.25483,
+    "minY": 0.24051,
+    "maxX": 0.50604,
+    "maxY": 0.25893
+   }
+  },
+  {
+   "text": "HENEQUÉN",
+   "confidence": 0.998,
+   "rect": {
+    "minX": 0.43116,
+    "minY": 0.26786,
+    "maxX": 0.67874,
+    "maxY": 0.28962
+   }
+  },
+  {
+   "text": "ARROZ BARATO",
+   "confidence": 0.998,
+   "rect": {
+    "minX": 0.40821,
+    "minY": 0.33259,
+    "maxX": 0.76329,
+    "maxY": 0.351
+   }
+  },
+  {
+   "text": "Moto",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.14493,
+    "minY": 0.47935,
+    "maxX": 0.25362,
+    "maxY": 0.49944
+   }
+  },
+  {
+   "text": "$ 8.585",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.06643,
+    "minY": 0.52065,
+    "maxX": 0.4372,
+    "maxY": 0.57254
+   }
+  },
+  {
+   "text": "$885/km est.",
+   "confidence": 0.997,
+   "rect": {
+    "minX": 0.07246,
+    "minY": 0.58426,
+    "maxX": 0.3744,
+    "maxY": 0.60993
+   }
+  },
+  {
+   "text": "4,95 (244)",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.14493,
+    "minY": 0.625,
+    "maxX": 0.343,
+    "maxY": 0.649
+   }
+  },
+  {
+   "text": "Verificado",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.44807,
+    "minY": 0.62667,
+    "maxX": 0.64493,
+    "maxY": 0.64732
+   }
+  },
+  {
+   "text": "+$ 400 incluido",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.14734,
+    "minY": 0.67132,
+    "maxX": 0.4372,
+    "maxY": 0.69141
+   }
+  },
+  {
+   "text": "4 min (1.2 km)",
+   "confidence": 0.972,
+   "rect": {
+    "minX": 0.1256,
+    "minY": 0.72712,
+    "maxX": 0.39614,
+    "maxY": 0.75112
+   }
+  },
+  {
+   "text": "Variante Mamonal Gambote, Zona",
+   "confidence": 0.997,
+   "rect": {
+    "minX": 0.12923,
+    "minY": 0.75167,
+    "maxX": 0.75604,
+    "maxY": 0.77344
+   }
+  },
+  {
+   "text": "Industrial",
+   "confidence": 1.0,
+   "rect": {
+    "minX": 0.13043,
+    "minY": 0.774,
+    "maxX": 0.31522,
+    "maxY": 0.79297
+   }
+  },
+  {
+   "text": "22 min (8.5 km)",
+   "confidence": 0.965,
+   "rect": {
+    "minX": 0.12681,
+    "minY": 0.79799,
+    "maxX": 0.41787,
+    "maxY": 0.82199
+   }
+  },
+  {
+   "text": "Dg. 62, Tacarigua",
+   "confidence": 0.999,
+   "rect": {
+    "minX": 0.13043,
+    "minY": 0.82254,
+    "maxX": 0.45169,
+    "maxY": 0.84487
+   }
+  },
+  {
+   "text": "Me interesa",
+   "confidence": 0.961,
+   "rect": {
+    "minX": 0.3744,
+    "minY": 0.88449,
+    "maxX": 0.6244,
+    "maxY": 0.90625
+   }
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "co1.png": {
+  "tipo_servicio": "Moto",
+  "etiquetas": [],
+  "precio_texto": "$ 8.585",
+  "precio_valor": 8585,
+  "precio_por_km": 885,
+  "calificacion": 4.95,
+  "num_viajes_resenas": 244,
+  "verificado": true,
+  "recargo_incluido": "+$ 400 incluido",
+  "recogida_min": 4,
+  "recogida_km": 1.2,
+  "recogida_dir": "Variante Mamonal Gambote, Zona Industrial",
+  "viaje_min": 22,
+  "viaje_km": 8.5,
+  "viaje_dir": "Dg. 62, Tacarigua",
+  "boton": "Me interesa",
+  "hora_captura": "4:41"
+ },
+ "co2.png": {
+  "tipo_servicio": "Moto",
+  "etiquetas": [
+   "Exclusivo"
+  ],
+  "precio_texto": "$ 14.632",
+  "precio_valor": 14632,
+  "precio_por_km": 732,
+  "calificacion": 4.87,
+  "num_viajes_resenas": 79,
+  "verificado": true,
+  "recargo_incluido": null,
+  "recogida_min": 10,
+  "recogida_km": 5,
+  "recogida_dir": "Vía Sin Nombre, Zona Industrial",
+  "viaje_min": 28,
+  "viaje_km": 15,
+  "viaje_dir": "Cra. 108 39, Pradera",
+  "boton": "Aceptar contrato de renta",
+  "hora_captura": "4:51"
+ }
+}
