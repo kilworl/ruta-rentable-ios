@@ -17,7 +17,8 @@ let package = Package(
         .testTarget(
             name: "RutaCoreTests",
             dependencies: ["RutaCore"],
-            path: "Tests/RutaCoreTests"
+            path: "Tests/RutaCoreTests",
+            resources: [.copy("Fixtures")]
         )
     ]
 )

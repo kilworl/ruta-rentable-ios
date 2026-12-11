@@ -83,15 +83,82 @@ final class AppViewModel: ObservableObject {
     }
 
     func toggleBlockedBarrio(_ barrio: BarrioItem) {
-        if targetConfig.blockedBarrioIds.contains(barrio.id) {
-            targetConfig.blockedBarrioIds.removeAll { $0 == barrio.id }
+        var blocked = targetConfig.blockedBarrioIds
+        if blocked.contains(barrio.id) {
+            blocked.removeAll { $0 == barrio.id }
         } else {
-            targetConfig.blockedBarrioIds.append(barrio.id)
-            if targetConfig.targetBarrioId == barrio.id {
-                targetConfig.targetBarrioId = nil
-            }
+            blocked.append(barrio.id)
+        }
+        updateBlockedBarrios(blocked)
+    }
+
+    // MARK: - Selección masiva de barrios (lazo en el mapa, zonas, búsqueda)
+
+    /// Instantánea para "Deshacer": vetados + destino elegido (vetar el destino lo borra).
+    private struct SelectionSnapshot {
+        let blocked: [String]
+        let targetId: String?
+    }
+
+    private var selectionUndoStack: [SelectionSnapshot] = []
+    @Published private(set) var canUndoSelection = false
+
+    /// Barrios permitidos = catálogo completo menos vetados.
+    var allowedBarrioCount: Int {
+        let blocked = Set(targetConfig.blockedBarrioIds)
+        return catalog.barrios.reduce(0) { $0 + (blocked.contains($1.id) ? 0 : 1) }
+    }
+
+    /// Punto único de escritura de vetados: guarda en el App Group (mismo modelo que leen
+    /// ProfitCalculator y la extensión de transmisión) y apila el estado anterior para deshacer.
+    func updateBlockedBarrios(_ newBlocked: [String]) {
+        guard newBlocked != targetConfig.blockedBarrioIds else { return }
+        selectionUndoStack.append(SelectionSnapshot(blocked: targetConfig.blockedBarrioIds, targetId: targetConfig.targetBarrioId))
+        if selectionUndoStack.count > 40 {
+            selectionUndoStack.removeFirst()
+        }
+        canUndoSelection = true
+        targetConfig.blockedBarrioIds = newBlocked
+        if let target = targetConfig.targetBarrioId, newBlocked.contains(target) {
+            targetConfig.targetBarrioId = nil
         }
         store.saveTargetDestination(targetConfig)
+    }
+
+    func undoBarrioSelection() {
+        guard let last = selectionUndoStack.popLast() else { return }
+        targetConfig.blockedBarrioIds = last.blocked
+        targetConfig.targetBarrioId = last.targetId
+        canUndoSelection = !selectionUndoStack.isEmpty
+        store.saveTargetDestination(targetConfig)
+    }
+
+    /// Aplica un lazo dibujado en el mapa. Devuelve cuántos barrios quedaron dentro del dibujo.
+    @discardableResult
+    func applyLasso(_ polygon: [GeoPoint], mode: LassoSelectionMode) -> Int {
+        let inside = BarrioSelection.barrioIds(inside: polygon, from: catalog.barrios)
+        updateBlockedBarrios(
+            BarrioSelection.applying(
+                mode,
+                inside: inside,
+                allIds: catalog.barrios.map(\.id),
+                blocked: targetConfig.blockedBarrioIds
+            )
+        )
+        return inside.count
+    }
+
+    /// Permite o veta un grupo de barrios de una vez (zona completa o resultados de búsqueda).
+    func setBarrios(_ ids: [String], allowed: Bool) {
+        updateBlockedBarrios(BarrioSelection.setting(ids, allowed: allowed, blocked: targetConfig.blockedBarrioIds))
+    }
+
+    func allowAllBarrios() {
+        setBarrios(catalog.barrios.map(\.id), allowed: true)
+    }
+
+    func blockAllBarrios() {
+        setBarrios(catalog.barrios.map(\.id), allowed: false)
     }
 
     func isBlocked(_ barrio: BarrioItem) -> Bool {
@@ -184,12 +251,27 @@ final class AppViewModel: ObservableObject {
             content.userInfo = ["verdict_json": jsonString]
         }
 
-        let request = UNNotificationRequest(
-            identifier: "rr-live-verdict",
-            content: content,
-            trigger: nil
-        )
-        UNUserNotificationCenter.current().add(request)
+        content.threadIdentifier = "rr-live-verdict"
+        content.relevanceScore = 1.0
+
+        // Un identificador nuevo por oferta: si se reutiliza el mismo, iOS solo
+        // reemplaza la notificacion en el centro de notificaciones sin volver a
+        // mostrar el banner ni sonar. Se limpian las anteriores para no acumular.
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+            let old = delivered
+                .map { $0.request.identifier }
+                .filter { $0.hasPrefix("rr-live-verdict") }
+            if !old.isEmpty {
+                center.removeDeliveredNotifications(withIdentifiers: old)
+            }
+            let request = UNNotificationRequest(
+                identifier: "rr-live-verdict-\(UUID().uuidString)",
+                content: content,
+                trigger: nil
+            )
+            center.add(request)
+        }
     }
 
     func startLiveActivity() {

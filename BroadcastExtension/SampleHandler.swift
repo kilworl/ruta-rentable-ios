@@ -1,28 +1,36 @@
 import CoreMedia
 import Foundation
+import ImageIO
 import QuartzCore
 import ReplayKit
 import UserNotifications
 import Vision
 
-/// Extensión ReplayKit de bajo consumo (< 35 MB RAM) que lee ofertas en pantalla con Apple Vision (~0.25s).
+/// Extensión ReplayKit de bajo consumo (< 35 MB RAM) que lee ofertas en pantalla con Apple Vision.
+/// El OCR por zonas en tiempo real vive en OfferFrameProcessor.
 final class SampleHandler: RPBroadcastSampleHandler {
     private let store = SharedAppStore.shared
     private let processingQueue = DispatchQueue(label: "co.rutarentable.ocr", qos: .userInitiated)
+    /// Solo se usa desde processingQueue (Vision + parser por zonas, solicitudes reutilizadas).
+    private let frameProcessor = OfferFrameProcessor()
+    /// Protege isProcessing y lastProcessedAt: ReplayKit entrega frames en un hilo distinto a la cola de OCR.
+    private let stateLock = NSLock()
     private var lastProcessedAt: CFTimeInterval = 0
     private var isProcessing = false
     private var lastFingerprint: String?
     private var lastFingerprintAt: Date = .distantPast
     private var lastNotificationAt: Date = .distantPast
 
-    /// Intervalo mínimo entre lecturas (~2.5 FPS) para mantener latencia baja y RAM estable.
-    private let minFrameInterval: CFTimeInterval = 0.40
+    /// Intervalo mínimo entre muestras (~5 FPS). Los frames sin cambios en la tarjeta se descartan
+    /// antes de Vision (detector por bloques de luminancia), así que muestrear más seguido baja la latencia sin subir CPU.
+    private let minFrameInterval: CFTimeInterval = 0.20
     /// Evita repetir la misma oferta mientras sigue en pantalla.
     private let duplicateCooldown: TimeInterval = 20.0
     /// Enfriamiento global para evitar ráfagas de notificaciones.
     private let minNotificationGap: TimeInterval = 4.0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
+        processingQueue.async { [frameProcessor] in frameProcessor.reset() }
         store.setRadarActive(true)
         postStatusNotification(
             title: "RutaRentable Radar activo",
@@ -46,40 +54,45 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard sampleBufferType == .video else { return }
 
         let now = CACurrentMediaTime()
-        guard !isProcessing, (now - lastProcessedAt) >= minFrameInterval else { return }
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
+        // Si la cola está ocupada se descarta el frame (nunca se encolan frames viejos).
+        stateLock.lock()
+        guard !isProcessing, (now - lastProcessedAt) >= minFrameInterval else {
+            stateLock.unlock()
+            return
+        }
         lastProcessedAt = now
         isProcessing = true
+        stateLock.unlock()
 
+        let orientation = Self.orientation(of: sampleBuffer)
         processingQueue.async { [weak self] in
             guard let self else { return }
-            defer { self.isProcessing = false }
+            defer {
+                self.stateLock.lock()
+                self.isProcessing = false
+                self.stateLock.unlock()
+            }
             autoreleasepool {
-                self.analyzeFrame(pixelBuffer)
+                self.analyzeFrame(pixelBuffer, orientation: orientation)
             }
         }
     }
 
-    private func analyzeFrame(_ pixelBuffer: CVPixelBuffer) {
-        let request = VNRecognizeTextRequest()
-        // `.fast` usa < 12 MB RAM (evita que iOS cierre la extensión por límite de 50 MB) y corre en ~120 ms.
-        request.recognitionLevel = .fast
-        request.usesLanguageCorrection = false
-        request.recognitionLanguages = ["es-CO", "es-ES", "en-US"]
-        // Región inferior donde aparece la tarjeta blanca de Uber/DiDi/inDrive (excluye el 40% superior).
-        request.regionOfInterest = CGRect(x: 0.0, y: 0.02, width: 1.0, height: 0.58)
-
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
-        do {
-            try handler.perform([request])
-        } catch {
-            return
+    /// Orientación que ReplayKit adjunta al frame (normalmente .up con el iPhone vertical).
+    private static func orientation(of sampleBuffer: CMSampleBuffer) -> CGImagePropertyOrientation {
+        guard let number = CMGetAttachment(sampleBuffer, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber,
+              let orientation = CGImagePropertyOrientation(rawValue: number.uint32Value) else {
+            return .up
         }
+        return orientation
+    }
 
-        guard let observations = request.results, !observations.isEmpty else { return }
-        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-        guard let offer = OfferParser.parse(lines: lines) else { return }
+    private func analyzeFrame(_ pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation) {
+        // OCR por zonas: .fast en la región de la tarjeta, .accurate solo si faltan campos (ver OfferFrameProcessor).
+        guard let output = frameProcessor.process(pixelBuffer, orientation: orientation) else { return }
+        let offer = output.offer
 
         let now = Date()
         if offer.fingerprint == lastFingerprint, now.timeIntervalSince(lastFingerprintAt) < duplicateCooldown {
@@ -131,12 +144,27 @@ final class SampleHandler: RPBroadcastSampleHandler {
             content.userInfo = ["verdict_json": json]
         }
 
-        let request = UNNotificationRequest(
-            identifier: "rr-live-verdict",
-            content: content,
-            trigger: nil
-        )
-        UNUserNotificationCenter.current().add(request)
+        content.threadIdentifier = "rr-live-verdict"
+        content.relevanceScore = 1.0
+
+        // Un identificador nuevo por oferta: si se reutiliza el mismo, iOS solo
+        // reemplaza la notificacion en el centro de notificaciones sin volver a
+        // mostrar el banner ni sonar. Se limpian las anteriores para no acumular.
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+            let old = delivered
+                .map { $0.request.identifier }
+                .filter { $0.hasPrefix("rr-live-verdict") }
+            if !old.isEmpty {
+                center.removeDeliveredNotifications(withIdentifiers: old)
+            }
+            let request = UNNotificationRequest(
+                identifier: "rr-live-verdict-\(UUID().uuidString)",
+                content: content,
+                trigger: nil
+            )
+            center.add(request)
+        }
     }
 
     private func postStatusNotification(title: String, body: String) {

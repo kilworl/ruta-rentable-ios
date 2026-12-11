@@ -62,6 +62,11 @@ public enum OfferParser {
         "recojo"
     ]
 
+    /// true si el texto (en minúsculas) es de RutaRentable, una notificación propia o una pantalla que no es oferta.
+    static func isSelfOrNonOfferText(_ lower: String) -> Bool {
+        selfOrNonOfferSignals.contains(where: { lower.contains($0) })
+    }
+
     public static func parse(lines: [String], now: Date = Date()) -> RideOffer? {
         let cleaned = lines
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -72,7 +77,7 @@ public enum OfferParser {
         let lower = fullText.lowercased()
 
         // 1. Nunca leer notificaciones propias ni pantallas de RutaRentable o billeteras.
-        if selfOrNonOfferSignals.contains(where: { lower.contains($0) }) {
+        if isSelfOrNonOfferText(lower) {
             return nil
         }
 
@@ -139,7 +144,7 @@ public enum OfferParser {
         )
     }
 
-    private static func detectPlatform(lowerText: String) -> RidePlatform {
+    static func detectPlatform(lowerText: String) -> RidePlatform {
         if lowerText.contains("indrive") || lowerText.contains("ofrecer tarifa") || lowerText.contains("aceptar por") {
             return .indrive
         }
