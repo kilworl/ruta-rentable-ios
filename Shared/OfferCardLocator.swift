@@ -130,20 +130,25 @@ public enum OfferCardLocator {
     static func closeBand(mask: [UInt8], width W: Int, rowStart: Int, rowEnd: Int, kw: Int, kh: Int) -> [UInt8] {
         let rows = max(0, rowEnd - rowStart)
         var band = Array(mask[(rowStart * W)..<(rowEnd * W)])
+        // Dilatación/erosión 1D con suma acumulada: O(n) por pasada, independiente del tamaño del kernel.
         func pass(_ input: [UInt8], horizontal: Bool, size: Int, dilate: Bool) -> [UInt8] {
             var out = input
             let anchor = size / 2
-            for y in 0..<rows {
-                for x in 0..<W {
-                    var acc: UInt8 = dilate ? 0 : 1
-                    for d in 0..<size {
-                        let xx = horizontal ? x + d - anchor : x
-                        let yy = horizontal ? y : y + d - anchor
-                        guard xx >= 0, xx < W, yy >= 0, yy < rows else { continue }
-                        let v = input[yy * W + xx]
-                        if dilate { if v != 0 { acc = 1; break } } else { if v == 0 { acc = 0; break } }
-                    }
-                    out[y * W + x] = acc
+            let lineCount = horizontal ? rows : W
+            let lineLength = horizontal ? W : rows
+            var prefix = [Int](repeating: 0, count: lineLength + 1)
+            for line in 0..<lineCount {
+                for t in 0..<lineLength {
+                    let idx = horizontal ? line * W + t : t * W + line
+                    prefix[t + 1] = prefix[t] + Int(input[idx])
+                }
+                for t in 0..<lineLength {
+                    let lo = max(0, t - anchor)
+                    let hi = min(lineLength, t + size - anchor)
+                    let ones = prefix[hi] - prefix[lo]
+                    let idx = horizontal ? line * W + t : t * W + line
+                    // Fuera de la imagen no cuenta (igual que OpenCV con borde por defecto).
+                    out[idx] = dilate ? (ones > 0 ? 1 : 0) : (ones == hi - lo ? 1 : 0)
                 }
             }
             return out
